@@ -463,8 +463,9 @@ function vArchive(){
   var meta={photo:['ছবি',ph,'phAdd','+'],video:['ভিডিও',vd,'add:archive:video','+'],doc:['ডকুমেন্ট',dc,'add:archive:doc','+']}[K],l=meta[1];
   h+='<div class="chips"><button data-a="ak" data-v="">← আর্কাইভ</button><button style="background:var(--pc);color:#fff;border-color:var(--pc)">'+meta[0]+' ('+bn(l.length)+')</button></div>';
   if(!LOADED.archive&&!all.length)h+=skel();
+  else if(K==='photo'&&!l.length)h+=albumsHTML()+(albs().length?'':'<div class="card empty">'+(ADMIN?'নিচের + বোতামে চাপ দিয়ে ছবি যুক্ত করুন':'এখনও ছবি নেই')+'</div>');
   else if(!l.length)h+='<div class="card empty">'+(ADMIN?'নিচের + বোতামে চাপ দিয়ে যুক্ত করুন':'এখনও কিছু নেই')+'</div>';
-  else if(K==='photo')h+='<div class="pgrid">'+l.map(function(x){return'<button class="pgi" data-a="phOpen" data-id="'+x.id+'" aria-label="ছবি">'+(x.th?'<img src="'+x.th+'" alt="" loading="lazy">':'🖼')+'</button>'}).join('')+'</div>';
+  else if(K==='photo')h+=albumsHTML()+(l.length?'<div class="pgrid">'+l.map(function(x){return'<button class="pgi" data-a="phOpen" data-id="'+x.id+'" aria-label="ছবি">'+(x.th?'<img src="'+x.th+'" alt="" loading="lazy">':'🖼')+'</button>'}).join('')+'</div>':'');
   else if(K==='video')h+=l.map(function(x){var y=ytId(x.vids),first=vidList(x.vids)[0];return'<div class="card" style="padding:10px"><div style="display:flex;gap:10px;align-items:center">'+(first?'<a class="vth" href="'+esc(first.u)+'" target="_blank" rel="noopener">'+(y?'<img src="https://img.youtube.com/vi/'+y+'/mqdefault.jpg" alt="">':'')+'<span class="vpl">▶</span></a>':'')+'<div class="info"><b>'+esc(x.title)+'</b><small>'+fdate(x.date)+'</small></div>'+adminBtns('archive',x.id)+'</div>'+(x.body?'<div style="margin-top:6px;color:#4d5d56">'+esc(x.body)+'</div>':'')+vidBtns(x.vids)+'</div>'}).join('');
   else{
     var cats=ACATS.filter(function(c){return l.some(function(x){return x.cat===c})});
@@ -472,6 +473,25 @@ function vArchive(){
     h+=l.filter(function(x){return!UIS.ac||x.cat===UIS.ac}).map(function(x){return'<details class="art"><summary style="color:#37474f">'+ic('file')+'<span style="flex:1">'+esc(x.title)+'<small style="display:block;font-weight:500;color:#4d5d56">'+fdate(x.date)+(x.cat?' • '+esc(x.cat):'')+'</small></span>'+(ADMIN?'<button class="ibtn" data-a="edit" data-col="archive" data-id="'+x.id+'">'+ic('edit')+'</button>':'')+'</summary><div class="bd">'+esc(x.body||'')+(x.link?'<div style="margin-top:10px"><a class="btn sm" href="'+esc(x.link)+'" target="_blank" rel="noopener">'+ic('link')+' লিংক খুলুন</a></div>':'')+vidBtns(x.vids)+(pdfHas(x)?'<div style="margin-top:10px">'+pdfLink('archive',x)+'</div>':'')+'</div></details>'}).join('');
   }
   return shell('archive',all.length?bn(all.length)+'টি':'',h,meta[2],meta[3]);
+}
+
+/* ছবির অ্যালবাম তালিকা */
+var ALBSEED=[['হোসাইনী কনফারেন্স',''],['মিলাদ মাহফিল','২০২৪'],['ইফতার মাহফিল','২০২৩'],['সাধারণ সভা','২০২২'],['মুরব্বী সম্মেলন','২০১৮']];
+function albs(){return DB.archive.filter(function(x){return x.kind==='album'}).sort(function(a,b){return (a.ord||999)-(b.ord||999)||(a.ts||0)-(b.ts||0)})}
+function albumsHTML(){
+  var l=albs(),h='';
+  if(ADMIN)h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><button class="btn sm" data-a="add:archive:album">➕ অ্যালবাম যোগ করুন</button>'+(l.length?'':'<button class="btn sm sec" data-a="albSeed">📚 ৫টি অ্যালবামের নাম একসাথে যোগ করুন</button>')+'</div>';
+  if(!l.length)return h+'<div style="border:2px dashed #b9cfc3;border-radius:18px;padding:18px;text-align:center;color:#4d5d56;margin-bottom:10px">নতুন অ্যালবাম যোগ হলে এখানে দেখা যাবে</div>';
+  h+=l.map(function(x){
+    var sub=x.year?'<span style="display:inline-block;background:#fbeecb;color:#8a6410;border-radius:14px;padding:1px 12px;font-weight:700;margin-top:4px">'+bn(esc(x.year))+' ইং</span>':'<small style="display:block;color:#4d5d56;margin-top:2px">ছবির অ্যালবাম</small>';
+    var btn=x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener" style="text-decoration:none;background:#1d4ea1;color:#fff;border-radius:26px;padding:12px 16px;font-weight:700;white-space:nowrap;flex:none">ক্লিক করুন ›</a>':'<button data-a="albNo" style="border:0;background:#1d4ea1;color:#fff;border-radius:26px;padding:12px 16px;font-weight:700;white-space:nowrap;flex:none;opacity:.85">ক্লিক করুন ›</button>';
+    return'<div class="card" style="display:flex;align-items:center;gap:12px;padding:12px"><span style="flex:none;width:62px;height:62px;border-radius:14px;background:#e3edfb;color:#1d4ea1;display:flex;align-items:center;justify-content:center">'+ic('image')+'</span><div style="flex:1;min-width:0"><b style="font-size:18px;color:#0b3d2e;line-height:1.3">'+esc(x.title)+'</b><div>'+sub+'</div></div>'+(ADMIN?'<button class="ibtn" data-a="edit" data-col="archive" data-id="'+x.id+'">'+ic('edit')+'</button>':'')+btn+'</div>'}).join('');
+  return h;
+}
+function albSeed(){
+  var q=ALBSEED.slice(),i=0;
+  (function nx(){var a=q.shift();if(!a){toast('৫টি অ্যালবাম যুক্ত হয়েছে ✅ — প্রতিটির লিংক সম্পাদনা করে বসান');return}
+    put('archive',{kind:'album',title:a[0],year:a[1],ord:++i,date:todayISO(),ts:Date.now()+i},uid()).then(nx).catch(function(e){toast('যুক্ত হয়নি — এই ইমেইল অ্যাডমিন তালিকায় নেই',true)})})()
 }
 /* ছবি আপলোড ও দেখা */
 var PHQ=[],PHC={};
@@ -593,6 +613,7 @@ var SCH={
  laws:{t:'ধারা',f:[{k:'order',l:'ক্রম নম্বর',t:'number',def:1},{k:'title',l:'ধারার শিরোনাম *',req:1},{k:'body',l:'বিস্তারিত লেখা *',t:'textarea',rows:10,req:1},{k:'pdf',l:'পিডিএফ সংযুক্তি (ঐচ্ছিক)',t:'pdf'}]},
  notices:{t:'নোটিশ',f:[{k:'title',l:'নোটিশের শিরোনাম *',req:1},{k:'body',l:'বিস্তারিত (ঐচ্ছিক)',t:'textarea',rows:5},{k:'date',l:'তারিখ',t:'date',def:'today'},{k:'pin',l:'গুরুত্বপূর্ণ (উপরে স্থায়ীভাবে রাখুন)',t:'check'},{k:'pdf',l:'পিডিএফ সংযুক্তি (ঐচ্ছিক)',t:'pdf'}]},
  archive_photo:{t:'ছবি',f:[{k:'title',l:'শিরোনাম (ঐচ্ছিক)'},{k:'date',l:'তারিখ',t:'date',def:'today'}]},
+ archive_album:{t:'ছবির অ্যালবাম',f:[{k:'title',l:'অ্যালবামের নাম *',req:1},{k:'year',l:'সাল (যেমন ২০২৪, ঐচ্ছিক)'},{k:'link',l:'অ্যালবামের লিংক (Google Photos / Drive / ফেসবুক, ঐচ্ছিক)',t:'url'}]},
  archive_video:{t:'ভিডিও',f:[{k:'title',l:'শিরোনাম *',req:1},{k:'date',l:'তারিখ',t:'date',def:'today'},{k:'vids',l:'ভিডিওর লিংক — ফেসবুক/ইউটিউব (প্রতি লাইনে একটি; চাইলে আগে নাম লিখে স্পেস দিয়ে লিংক দিন) *',t:'textarea',rows:4},{k:'body',l:'বিবরণ (ঐচ্ছিক)',t:'textarea',rows:3}]},
  archive_doc:{t:'ডকুমেন্ট',f:[{k:'title',l:'শিরোনাম *',req:1},{k:'date',l:'তারিখ',t:'date',def:'today'},{k:'cat',l:'ধরন',t:'select',opts:ACATS},{k:'body',l:'বিবরণ',t:'textarea',rows:5},{k:'link',l:'লিংক (Drive ইত্যাদি, ঐচ্ছিক)',t:'url'},{k:'pdf',l:'পিডিএফ সংযুক্তি (ঐচ্ছিক)',t:'pdf'}]},
  archive:{t:'আর্কাইভ',f:[{k:'title',l:'শিরোনাম *',req:1},{k:'date',l:'তারিখ',t:'date',def:'today'},{k:'cat',l:'ধরন',t:'select',opts:ACATS},{k:'body',l:'বিবরণ',t:'textarea',rows:6},{k:'link',l:'লিংক (Drive/ছবি, ঐচ্ছিক)',t:'url'},{k:'vids',l:'ভিডিওর লিংক — ফেসবুক/ইউটিউব (প্রতি লাইনে একটি; চাইলে আগে নাম লিখে স্পেস দিয়ে লিংক দিন)',t:'textarea',rows:4},{k:'pdf',l:'পিডিএফ সংযুক্তি (ঐচ্ছিক)',t:'pdf'}]},
@@ -1029,6 +1050,7 @@ document.addEventListener('click',function(e){
   }
   if(a&&a.indexOf('add:')===0){var pr=a.split(':'),col=pr[1],ctx=null;if(col==='people')ctx={grp:pr[2]};else if(col==='ledger')ctx={fund:pr[2]};else if(col==='archive'&&pr[2])ctx={kind:pr[2]};openForm(col,'',ctx);return}
   switch(a){
+    case'albSeed':albSeed();break;case'albNo':toast('এই অ্যালবামের লিংক এখনও যুক্ত হয়নি');break;
     case'editInfo':openForm('info','');break;
     case'edit':openForm(t.dataset.col,id,null);break;
     case'seg':var seg=t.parentNode;seg.dataset.v=v;$$('button',seg).forEach(function(b){b.classList.toggle('on',b.dataset.v===v)});break;
