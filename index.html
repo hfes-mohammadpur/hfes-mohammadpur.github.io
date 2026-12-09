@@ -355,7 +355,7 @@ function vFund(f){
   var h='<div class="bal"><small>বর্তমান জমা (স্থিতি)</small><div class="big">'+money(inn-out)+'</div><div style="display:flex;gap:18px;margin-top:6px;font-size:14.5px"><span>⬇ মোট জমা: <b>'+money(inn)+'</b></span><span>⬆ মোট খরচ: <b>'+money(out)+'</b></span></div></div>';
   var pa=payAccts(f);if(pa.length)h+='<div style="font-weight:700;color:#a31245;margin:2px 0 6px">💳 টাকা পাঠানোর নম্বর</div>'+pa.map(acctCard).join('');else if(ADMIN)h+='<button class="btn full" data-a="editInfo" style="margin-bottom:10px;background:#37474f">⚙️ টাকা পাঠানোর বিকাশ/ব্যাংক নম্বর যুক্ত করুন</button>';
   h+='<button class="btn full" data-a="payGo" data-v="'+f+'" style="margin-bottom:12px;background:#d81b60;font-size:17px">'+(f==='welfare'?'❤️ যে কেউ দান করুন / সদস্যের মাসিক টাকা দিন':'💳 অনলাইনে দান / অর্থ প্রদান')+'</button>';
-  if(f==='welfare'){h+='<div class="chips" style="margin-bottom:6px"><button data-a="wv" data-v="tx" style="'+(UIS.wv!=='mem'?'background:var(--pc);color:#fff;border-color:var(--pc)':'')+'">📒 লেনদেন</button><button data-a="wv" data-v="mem" style="'+(UIS.wv==='mem'?'background:var(--pc);color:#fff;border-color:var(--pc)':'')+'">👥 সদস্যদের জমা ও বাকি</button></div>';if(UIS.wv==='mem')return shell(f,bn(DB.wmembers.length)+' জন সদস্য',h+wmView(),'add:wmembers')}
+  if(f==='welfare'){h+='<div class="chips" style="margin-bottom:6px"><button data-a="wv" data-v="tx" style="'+(UIS.wv!=='mem'&&UIS.wv!=='pub'?'background:var(--pc);color:#fff;border-color:var(--pc)':'')+'">📒 লেনদেন</button><button data-a="wv" data-v="mem" style="'+(UIS.wv==='mem'?'background:var(--pc);color:#fff;border-color:var(--pc)':'')+'">👥 সদস্যদের জমা ও বাকি</button><button data-a="wv" data-v="pub" style="'+(UIS.wv==='pub'?'background:var(--pc);color:#fff;border-color:var(--pc)':'')+'">🤝 পাবলিক দাতা</button></div>';if(UIS.wv==='mem')return shell(f,bn(DB.wmembers.length)+' জন সদস্য',h+wmView(),'add:wmembers');if(UIS.wv==='pub')return shell(f,'পাবলিক দান',h+wmPublic(),'add:ledger:welfare')}
   h+='<div class="chips"><button data-a="fl" data-v="all" class="'+(UIS.fl==='all'?'on':'')+'" style="'+(UIS.fl==='all'?'background:var(--pc);color:#fff;border-color:var(--pc)':'')+'">সব</button><button data-a="fl" data-v="in" style="'+(UIS.fl==='in'?'background:#117a3a;color:#fff;border-color:#117a3a':'')+'">জমা</button><button data-a="fl" data-v="out" style="'+(UIS.fl==='out'?'background:#c62828;color:#fff;border-color:#c62828':'')+'">খরচ</button></div>';
   h+='<div style="display:flex;gap:8px;margin-bottom:10px"><select id="fmSel" style="flex:1"><option value="">সব মাস</option>'+ml.map(function(m){var a=m.split('-');return'<option value="'+m+'"'+(UIS.fm===m?' selected':'')+'>'+MN[+a[1]-1]+' '+bn(a[0])+'</option>'}).join('')+'</select><button class="btn sec" data-a="shareFund" data-v="'+f+'">'+ic('share')+' শেয়ার</button><button class="btn sec" data-a="report" data-v="'+f+'">📄 প্রতিবেদন পিডিএফ</button></div>'+(ADMIN&&f==='main'?'<button class="btn full" style="margin-bottom:10px;background:#2e7d32" data-go="members">👥 সদস্য ও মাসিক চাঁদা</button>':'');
   if(!LOADED.ledger&&!all.length)h+=skel();
@@ -367,11 +367,49 @@ function vFund(f){
 /* ---------- welfare members ---------- */
 function wmPaid(id){var s=0;DB.ledger.forEach(function(x){if(x.fund==='welfare'&&x.type==='in'&&x.wmid===id)s+=num(x.amt)});return s}
 function wmMatch(fund,name){if(fund!=='welfare')return{};var n=String(name||'').trim().toLowerCase(),m=DB.wmembers.filter(function(x){return String(x.name).trim().toLowerCase()===n})[0];return m?{wmid:m.id}:{}}
-function wmMonths(m){var st=String(m.start||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(st)){st=m.ts?new Date(m.ts).toISOString().slice(0,7):ym()}var e=ym(),a=[],k=st,g=0;while(k<=e&&g++<240){a.push(k);k=mAdd(k,1)}return a}
+function wmMonths(m){var st=String(m.start||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(st)){st=m.ts?new Date(m.ts).toISOString().slice(0,7):ym()}if(st<'2026-12')st='2026-12';var e=ym(),a=[],k=st,g=0;while(k<=e&&g++<240){a.push(k);k=mAdd(k,1)}return a}
 function wmExp(m){var mo=num(m.monthly);return mo>0?mo*wmMonths(m).length:num(m.pledge)}
 function wmCalc(m){var mo=num(m.monthly),p=wmPaid(m.id);if(!(mo>0))return{mo:0,p:p,exp:num(m.pledge),due:Math.max(0,num(m.pledge)-p),ms:[],late:0,adv:0};
   var ms=wmMonths(m),rem=p,cur=ym(),late=0,out=ms.map(function(k){var pay=Math.min(mo,rem);rem-=pay;var st=pay>=mo?'p':(pay>0?'h':'u');if(st!=='p')late++;return{k:k,st:st,pay:pay,cur:k===cur}});
   var exp=mo*ms.length;return{mo:mo,p:p,exp:exp,due:Math.max(0,exp-p),ms:out,late:late,adv:Math.max(0,p-exp)}}
+/* ---- ওয়েল ফেয়ার: পাবলিক দাতা, রসিদ, এসএমএস ---- */
+function wmIn(){return DB.ledger.filter(function(x){return x.fund==='welfare'&&x.type==='in'})}
+function wmPublic(){
+  var l=wmIn().filter(function(x){return!x.wmid}).sort(function(a,b){return String(b.date).localeCompare(String(a.date))||(b.ts||0)-(a.ts||0)});
+  var mem=0;wmIn().forEach(function(x){if(x.wmid)mem+=num(x.amt)});var pub=l.reduce(function(a,x){return a+num(x.amt)},0);
+  var top='<div class="bal" style="background:linear-gradient(135deg,#d81b60,#8e1450);margin-bottom:12px"><small>পাবলিক দাতাদের মোট দান</small><div class="big" style="font-size:30px;font-weight:800">'+money(pub)+'</div><div style="display:flex;gap:18px;margin-top:6px;font-size:14.5px;flex-wrap:wrap"><span>দান: <b>'+bn(l.length)+'টি</b></span><span>সদস্যদের জমা: <b>'+money(mem)+'</b></span><span>সর্বমোট: <b>'+money(mem+pub)+'</b></span></div></div>';
+  if(!l.length)return top+'<div class="card empty">এখনও কোনো পাবলিক দান নেই</div>';
+  var by={};l.forEach(function(x){var k=String(x.name||'নামহীন').trim();(by[k]=by[k]||{n:k,t:0,c:0}).t+=num(x.amt);by[k].c++});
+  var tops=Object.keys(by).map(function(k){return by[k]}).sort(function(a,b){return b.t-a.t});
+  var body='',last='';l.forEach(function(x){if(x.date!==last){last=x.date;body+='<div class="dh">'+fdate(x.date)+'</div>'}body+='<div class="row"><div class="dir in">'+ic('down')+'</div><div class="info"><b>'+esc(x.name||'নামহীন দাতা')+'</b><small>🤝 পাবলিক'+(x.note?' • '+esc(x.note):'')+'</small></div><span class="amt in">+ '+money(x.amt)+'</span>'+(ADMIN?'<button class="ibtn" data-a="rcpt" data-id="'+x.id+'" aria-label="রসিদ">🧾</button>':'')+'</div>'});
+  return top+'<div class="card"><b>শীর্ষ দাতা</b>'+tops.slice(0,5).map(function(d){return'<div class="row"><div class="info"><b>'+esc(d.n)+'</b><small>'+bn(d.c)+'বার দান</small></div><span class="amt in">'+money(d.t)+'</span></div>'}).join('')+'</div><div class="card">'+body+'</div>'
+}
+function wmOf(id){return DB.wmembers.filter(function(m){return m.id===id})[0]}
+function smsLink(ph,txt){return'sms:'+String(ph||'').replace(/[^0-9+]/g,'')+'?body='+encodeURIComponent(txt)}
+function waNum(p){p=String(p||'').replace(/[^0-9]/g,'');return p.length===11&&p[0]==='0'?'88'+p:p}
+function wmMsg(m,amtPaid){
+  var c=wmCalc(m);
+  return'আসসালামু আলাইকুম '+m.name+', হিলফুল ফুযুল একতা সংঘ — ওয়েল ফেয়ার ট্রাস্ট।\n'+(amtPaid?'আপনার '+money(amtPaid)+' জমা গ্রহণ করা হয়েছে। জাযাকাল্লাহ।\n':'')+'মোট জমা: '+money(c.p)+(c.exp>0?'\nপ্রাপ্য: '+money(c.exp)+'\n'+(c.due>0?'বাকি: '+money(c.due)+(c.mo>0?' ('+bn(c.late)+' মাস)':''):'আপনার কোনো বাকি নেই ✅'):'')+'\nধন্যবাদ।'
+}
+function wmAfterPay(id,amt){
+  var m=wmOf(id);if(!m)return;
+  if(!m.phone){toast('এই সদস্যের মোবাইল নম্বর নেই — সম্পাদনা করে যুক্ত করলে এসএমএস পাঠাতে পারবেন');return}
+  ask(m.name+' কে জমার এসএমএস পাঠাবেন? (আপনার ফোনের এসএমএস অ্যাপ খুলবে)','📩 পাঠান',function(){location.href=smsLink(m.phone,wmMsg(m,amt))})
+}
+function wmSms(id){
+  var m=wmOf(id);if(!m)return;
+  if(!m.phone){toast('মোবাইল নম্বর নেই — ✏️ চেপে যুক্ত করুন',true);return}
+  location.href=smsLink(m.phone,wmMsg(m))
+}
+function wmRcp(id){
+  var m=wmOf(id);if(!m)return;
+  var l=wmIn().filter(function(x){return x.wmid===id}).sort(function(a,b){return String(b.date).localeCompare(String(a.date))||(b.ts||0)-(a.ts||0)}),c=wmCalc(m);
+  modal('<h3>🧾 '+esc(m.name)+'</h3><div class="card" style="background:#f3faf6"><div>মোট জমা: <b style="color:#117a3a">'+money(c.p)+'</b></div>'+(c.exp>0?'<div>প্রাপ্য: <b>'+money(c.exp)+'</b> • বাকি: <b style="color:#c62828">'+money(c.due)+'</b></div>':'')+(m.phone?'<div style="margin-top:6px"><a class="btn sm" href="'+smsLink(m.phone,wmMsg(m))+'">📩 এসএমএস পাঠান</a> <a class="btn sm sec" href="https://wa.me/'+waNum(m.phone)+'?text='+encodeURIComponent(wmMsg(m))+'" target="_blank" rel="noopener">💬 হোয়াটসঅ্যাপ</a></div>':'')+'</div>'+(l.length?l.map(function(x){return'<div class="row"><div class="info"><b>'+money(x.amt)+'</b><small>'+fdate(x.date)+(x.note?' • '+esc(x.note):'')+'</small></div><button class="btn sm" data-a="rcpt" data-id="'+x.id+'">🧾 রসিদ</button></div>'}).join(''):'<div class="card empty">এখনও কোনো জমা নেই</div>')+'<div class="bar"><button class="btn sec grow" data-a="close">বন্ধ</button></div>')
+}
+function wmBulk(){
+  var l=DB.wmembers.map(function(m){return{m:m,c:wmCalc(m)}}).filter(function(x){return x.c.due>0}).sort(function(a,b){return b.c.due-a.c.due});
+  modal('<h3>📩 বাকিদারদের এসএমএস</h3><div class="note">প্রতিটি নামের পাশের বাটনে চাপলে আপনার ফোনের এসএমএস অ্যাপ লেখা সহ খুলবে, শুধু "Send" চাপতে হবে। (নিজে নিজে সবাইকে একসাথে পাঠানোর জন্য আলাদা এসএমএস সার্ভিস লাগে।)</div>'+(l.length?l.map(function(x){return'<div class="row"><div class="info"><b>'+esc(x.m.name)+'</b><small>বাকি '+money(x.c.due)+(x.c.mo>0?' ('+bn(x.c.late)+' মাস)':'')+(x.m.phone?'':' • ⚠ নম্বর নেই')+'</small></div>'+(x.m.phone?'<a class="btn sm" href="'+smsLink(x.m.phone,wmMsg(x.m))+'">📩 পাঠান</a>':'')+'</div>'}).join(''):'<div class="card empty">কারো বাকি নেই ✅</div>')+'<div class="bar"><button class="btn sec grow" data-a="close">বন্ধ</button></div>')
+}
 function wmView(){
   var l=DB.wmembers.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}),tp=0,td=0,tg=0,lateN=0;
   if(!LOADED.wmembers&&!l.length)return skel();
@@ -380,9 +418,9 @@ function wmView(){
     var st=g>0?(d>0?'<span class="badge am" style="background:#ffe9e7;color:#c62828">বাকি '+money(d)+(c.mo>0?' ('+bn(c.late)+' মাস)':'')+'</span>':'<span class="badge">✅ হালনাগাদ'+(c.adv>0?' • অগ্রিম '+money(c.adv):'')+'</span>'):'';
     var bar=(g>0&&!c.mo)?'<div style="height:6px;border-radius:99px;background:#e3ece7;margin-top:5px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,Math.round(p*100/g))+'%;background:linear-gradient(90deg,#10a070,#0a6b4f)"></div></div>':'';
     var chips=c.mo>0?'<div class="wmch">'+c.ms.slice(-12).map(function(x){var a=x.k.split('-');return'<span class="'+x.st+(x.cur?' cur':'')+'" title="'+money(x.pay)+'">'+MN[+a[1]-1].slice(0,3)+'</span>'}).join('')+'</div>':'';
-    return'<div class="row" style="align-items:flex-start"><div class="av" style="background:'+avc(m.name)+'">'+esc(String(m.name).trim().charAt(0))+'</div><div class="info"><b>'+esc(m.name)+'</b><small>জমা: <b style="display:inline;font-size:inherit;color:#117a3a">'+money(p)+'</b>'+(c.mo>0?' • মাসিক: '+money(c.mo)+' • প্রাপ্য: '+money(g):(g>0?' • অঙ্গীকার: '+money(g):''))+'</small>'+(st?'<small>'+st+'</small>':'')+bar+chips+(m.note?'<small>'+esc(m.note)+'</small>':'')+'</div>'+(ADMIN?'<div class="acts"><button class="ibtn" data-a="wmPay" data-id="'+m.id+'" aria-label="জমা গ্রহণ">💰</button><button class="ibtn" data-a="edit" data-col="wmembers" data-id="'+m.id+'" aria-label="সম্পাদনা">'+ic('edit')+'</button></div>':'')+'</div>'}).join('');
+    return'<div class="row" style="align-items:flex-start"><div class="av" style="background:'+avc(m.name)+'">'+esc(String(m.name).trim().charAt(0))+'</div><div class="info"><b>'+esc(m.name)+'</b><small>জমা: <b style="display:inline;font-size:inherit;color:#117a3a">'+money(p)+'</b>'+(c.mo>0?' • মাসিক: '+money(c.mo)+' • প্রাপ্য: '+money(g):(g>0?' • অঙ্গীকার: '+money(g):''))+'</small>'+(st?'<small>'+st+'</small>':'')+bar+chips+(m.note?'<small>'+esc(m.note)+'</small>':'')+'</div>'+(ADMIN?'<div class="acts"><button class="ibtn" data-a="wmRcp" data-id="'+m.id+'" aria-label="রসিদ">🧾</button><button class="ibtn" data-a="wmSms" data-id="'+m.id+'" aria-label="এসএমএস">📩</button><button class="ibtn" data-a="wmPay" data-id="'+m.id+'" aria-label="জমা গ্রহণ">💰</button><button class="ibtn" data-a="edit" data-col="wmembers" data-id="'+m.id+'" aria-label="সম্পাদনা">'+ic('edit')+'</button></div>':'')+'</div>'}).join('');
   var all=0;DB.ledger.forEach(function(x){if(x.fund==='welfare'&&x.type==='in')all+=num(x.amt)});
-  return'<div class="bal" style="background:linear-gradient(135deg,#10a070,#0a5c47);margin-bottom:12px"><small>সদস্যদের মোট জমা</small><div class="big" style="font-size:30px;font-weight:800">'+money(tp)+'</div><div style="display:flex;gap:18px;margin-top:6px;font-size:14.5px;flex-wrap:wrap"><span>সদস্য: <b>'+bn(l.length)+' জন</b></span>'+(tg>0?'<span>মোট বাকি: <b>'+money(td)+'</b></span>':'')+(lateN?'<span>বাকিদার: <b>'+bn(lateN)+' জন</b></span>':'')+(all-tp>0?'<span>অন্যান্য দান: <b>'+money(all-tp)+'</b></span>':'')+'</div></div><div class="card">'+rows+'</div><div style="font-size:12.5px;color:#5b6b63;margin:6px 4px">সবুজ = সেই মাসের টাকা জমা, হলুদ = আংশিক, লাল = বাকি। জমা টাকা পুরোনো মাস থেকে ধরে ধরে মেলানো হয়।</div>'
+  return'<div class="bal" style="background:linear-gradient(135deg,#10a070,#0a5c47);margin-bottom:12px"><small>সদস্যদের মোট জমা</small><div class="big" style="font-size:30px;font-weight:800">'+money(tp)+'</div><div style="display:flex;gap:18px;margin-top:6px;font-size:14.5px;flex-wrap:wrap"><span>সদস্য: <b>'+bn(l.length)+' জন</b></span>'+(tg>0?'<span>মোট বাকি: <b>'+money(td)+'</b></span>':'')+(lateN?'<span>বাকিদার: <b>'+bn(lateN)+' জন</b></span>':'')+(all-tp>0?'<span>পাবলিক দান: <b>'+money(all-tp)+'</b></span>':'')+'</div></div>'+(ADMIN?'<button class="btn full" style="margin-bottom:10px;background:#c62828" data-a="wmBulk">📩 বাকিদারদের এসএমএস পাঠান ('+bn(lateN)+' জন)</button>':'')+'<div class="card">'+rows+'</div><div style="font-size:12.5px;color:#5b6b63;margin:6px 4px">সবুজ = সেই মাসের টাকা জমা, হলুদ = আংশিক, লাল = বাকি। জমা টাকা পুরোনো মাস থেকে ধরে ধরে মেলানো হয়।</div>'
 }
 function shareFund(f){
   var inn=0,out=0;DB.ledger.forEach(function(x){if(x.fund===f){if(x.type==='in')inn+=num(x.amt);else out+=num(x.amt)}});
@@ -645,7 +683,7 @@ function pcardPrint(id){
 /* ---------- forms (generic) ---------- */
 var SCH={
  people:{t:'সদস্য',f:[{k:'photo',l:'ছবি',t:'photo'},{k:'name',l:'নাম *',req:1},{k:'post',l:'পদবি',list:POSTS},{k:'country',l:'দেশ / বর্তমান অবস্থান (প্রবাসী হলে)'},{k:'cno',l:'আইডি নং (ঐচ্ছিক)'},{k:'phone',l:'মোবাইল নম্বর',t:'tel'},{k:'addr',l:'ঠিকানা'},{k:'order',l:'ক্রম (ছোট সংখ্যা আগে দেখাবে)',t:'number',def:99},{k:'pdf',l:'পিডিএফ সংযুক্তি (ঐচ্ছিক)',t:'pdf'}]},
- wmembers:{t:'ওয়েল ফেয়ার সদস্য',f:[{k:'name',l:'নাম *',req:1},{k:'monthly',l:'মাসিক অঙ্গীকার (৳) — প্রতি মাসে যত টাকা দেবেন; না থাকলে ০',t:'number',def:0},{k:'start',l:'কোন মাস থেকে শুরু',t:'month',def:'today'},{k:'pledge',l:'এককালীন মোট অঙ্গীকার (৳) — মাসিক হলে ০ রাখুন',t:'number',def:0},{k:'note',l:'টীকা (ঐচ্ছিক)'}]},
+ wmembers:{t:'ওয়েল ফেয়ার সদস্য',f:[{k:'name',l:'নাম *',req:1},{k:'monthly',l:'মাসিক অঙ্গীকার (৳) — প্রতি মাসে যত টাকা দেবেন; না থাকলে ০',t:'number',def:0},{k:'phone',l:'মোবাইল নম্বর (SMS/রসিদ পাঠানোর জন্য)'},{k:'start',l:'কোন মাস থেকে শুরু (ডিসেম্বর ২০২৬ থেকে কার্যক্রম শুরু)',t:'month',def:'2026-12'},{k:'pledge',l:'এককালীন মোট অঙ্গীকার (৳) — মাসিক হলে ০ রাখুন',t:'number',def:0},{k:'note',l:'টীকা (ঐচ্ছিক)'}]},
  ledger:{t:'লেনদেন',f:[{k:'type',l:'ধরন',t:'seg',opts:[['in','জমা'],['out','খরচ']],def:'in'},{k:'amt',l:'টাকা (৳) *',t:'number',req:1},{k:'date',l:'তারিখ',t:'date',def:'today'},{k:'name',l:'দাতা / প্রাপকের নাম'},{k:'cat',l:'খাত',t:'select'},{k:'wmid',l:'ওয়েল ফেয়ার সদস্য (জমার ক্ষেত্রে, ঐচ্ছিক)',t:'wsel'},{k:'note',l:'বিবরণ (ঐচ্ছিক)'}]},
  blood:{t:'রক্তদাতা',f:[{k:'name',l:'নাম *',req:1},{k:'grp',l:'রক্তের গ্রুপ *',t:'select',opts:BG,req:1},{k:'phone',l:'মোবাইল নম্বর',t:'tel'},{k:'area',l:'এলাকা / গ্রাম'},{k:'last',l:'সর্বশেষ রক্তদানের তারিখ (থাকলে)',t:'date'},{k:'avail',l:'রক্তদানে ইচ্ছুক (এখন উপলব্ধ)',t:'check',def:true},{k:'hidePh',l:'মোবাইল নম্বর সবার সামনে না দেখিয়ে শুধু প্রশাসককে দেখান',t:'check'}]},
  meetings:{t:'সভার কার্যবিবরণী',f:[{k:'title',l:'সভার নাম / ধরন *',req:1,def:'সাধারণ সভা'},{k:'date',l:'তারিখ *',t:'date',def:'today',req:1},{k:'place',l:'স্থান'},{k:'attend',l:'উপস্থিত সদস্যগণ',t:'textarea'},{k:'agenda',l:'আলোচ্য বিষয়',t:'textarea'},{k:'decide',l:'গৃহীত সিদ্ধান্তসমূহ',t:'textarea'},{k:'pdf',l:'পিডিএফ সংযুক্তি (ঐচ্ছিক)',t:'pdf'}]},
@@ -671,7 +709,7 @@ function openForm(col,id,ctx){
   s.f.forEach(function(f){
     var v=data[f.k];if(v===undefined)v=f.def==='today'?(f.t==='month'?todayISO().slice(0,7):todayISO()):(f.def!==undefined?f.def:'');
     var idn='f_'+f.k;
-    if(f.t==='wsel'){if(((o&&o.fund)||(ctx&&ctx.fund))==='welfare'){h+='<label>'+f.l+'</label><select id="f_wmid"><option value="">— নির্বাচন করুন —</option>'+DB.wmembers.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).map(function(m){return'<option value="'+m.id+'"'+(m.id===v?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>'}return}
+    if(f.t==='wsel'){if(((o&&o.fund)||(ctx&&ctx.fund))==='welfare'){h+='<label>'+f.l+' <small style="color:#a31245">(না বাছলে "পাবলিক দান" ধরা হবে)</small></label><select id="f_wmid"><option value="">— নির্বাচন করুন —</option>'+DB.wmembers.slice().sort(function(a,b){return String(a.name).localeCompare(String(b.name))}).map(function(m){return'<option value="'+m.id+'"'+(m.id===v?' selected':'')+'>'+esc(m.name)+'</option>'}).join('')+'</select>'}return}
     if(f.t==='banner'){h+='<label>'+f.l+'</label><div id="bnList"></div><label class="btn sec sm" style="margin:6px 0 0;cursor:pointer;display:inline-block">➕ ব্যানার যোগ করুন<input type="file" id="bnFile" accept="image/*" multiple style="display:none"></label><input type="hidden" id="f_banners">';return}
     if(f.t==='photo'){h+='<label>'+f.l+'</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div id="phPrev" class="av" style="width:64px;height:64px;background:#cfd8d3">📷</div><label class="btn sec sm" style="margin:0;cursor:pointer">ছবি নির্বাচন করুন<input type="file" id="phFile" accept="image/*" style="display:none"></label><button type="button" class="btn red sm" data-a="phDel">অপসারণ করুন</button></div><input type="hidden" id="f_photo">';return}
     if(f.t==='pdf'){h+='<label>'+f.l+'</label><div id="pdfInfo" style="font-size:14.5px;margin:2px 0 6px"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn sec sm" style="margin:0;cursor:pointer">📄 পিডিএফ নির্বাচন করুন<input type="file" id="pdfFile" accept="application/pdf" style="display:none"></label><button type="button" class="btn red sm" data-a="pdfDel">অপসারণ করুন</button></div><input type="hidden" id="f_pdf"><input type="hidden" id="f_pdfname" value="'+esc(data.pdfName||'')+'"><input type="hidden" id="f_pdfstate" value="'+(data.hasPdf?'keep':'none')+'"><label>অথবা পিডিএফের লিংক (Google Drive ইত্যাদি)</label><input id="f_pdfurl" type="url" value="'+esc(data.pdfUrl||'')+'" placeholder="https://…"><div style="font-size:13px;color:#5b6b63;margin-top:4px">সরাসরি সংযুক্তির সীমা ৬৫০ কিলোবাইট। বড় ফাইল হলে ছোট করে নিন, অথবা Drive-এ রেখে লিংক দিন।</div>';return}
@@ -724,7 +762,7 @@ function formSave(){
   }
   if(col==='ledger'&&!o.fund)o.fund='main';
   closeModal();
-  (col==='info'?putInfo(o):put(col,o,pid)).then(function(){toast('সংরক্ষিত ✅')});
+  (col==='info'?putInfo(o):put(col,o,pid)).then(function(){toast('সংরক্ষিত ✅');if(col==='ledger'&&o.fund==='welfare'&&o.type==='in'&&o.wmid&&!id)setTimeout(function(){wmAfterPay(o.wmid,o.amt)},400)});
   if(pdfOp&&base){pdfWrite(col,pid,pdfOp,oldN).then(function(){if(pdfOp.set&&pdfOp.set.length>900000)toast('বড় ফাইল আপলোড সম্পন্ন ✅')}).catch(function(e){var c=String((e&&e.code)||'');toast(/permission/i.test(c)?'পিডিএফ সংরক্ষণ হয়নি — এই ইমেইল অ্যাডমিন তালিকায় নেই':'পিডিএফ সংরক্ষণ হয়নি — আকার বা সংযোগ দেখুন ('+c+')',true)})}
 }
 
@@ -921,16 +959,16 @@ function vPay(){
   if(ms.length)h+=ms.map(acctCard).join('');
   else h+='<div class="card empty">এখনও অর্থ প্রদান নম্বর যুক্ত করা হয়নি'+(ADMIN?' — নিচের বোতাম থেকে নম্বর দিন।':'।')+(ADMIN?'<br><button class="btn sm" style="margin-top:8px" data-a="editInfo">⚙️ পেমেন্ট নম্বর সেট করুন</button>':'')+'</div>';
   var pn=(f==='welfare'&&i.wnote)||i.paynote;if(pn)h+='<div class="note" style="white-space:pre-wrap">'+esc(pn)+'</div>';
-  h+='<div class="card"><b style="font-size:18px">📝 অর্থ প্রদানের তথ্য প্রেরণ করুন</b><label>কোন তহবিলে প্রদান করছেন</label><select id="pyFund"><option value="main"'+(f==='main'?' selected':'')+'>মূল তহবিল</option><option value="welfare"'+(f==='welfare'?' selected':'')+'>ওয়েল ফেয়ার ট্রাস্ট</option></select><label>মাধ্যম</label><select id="pyM">'+ms.map(function(m){return'<option>'+m.l+'</option>'}).join('')+'<option>অন্যান্য</option></select><label>টাকার পরিমাণ (৳) *</label><input id="pyAmt" type="text" inputmode="decimal"><label>আপনার নাম *</label><input id="pyName"><label>মোবাইল নম্বর</label><input id="pyPh" type="tel"><label>TrxID / ব্যাংক রেফারেন্স নম্বর *</label><input id="pyTrx" autocapitalize="characters"><label>মন্তব্য (ঐচ্ছিক)</label><input id="pyNote"><button class="btn full" style="margin-top:14px;background:#d81b60" data-a="paySend">✅ তথ্য প্রেরণ করুন</button><div class="err" id="pyErr"></div></div>';
+  h+='<div class="card"><b style="font-size:18px">📝 অর্থ প্রদানের তথ্য প্রেরণ করুন</b><label>কোন তহবিলে প্রদান করছেন</label><select id="pyFund"><option value="main"'+(f==='main'?' selected':'')+'>মূল তহবিল</option><option value="welfare"'+(f==='welfare'?' selected':'')+'>ওয়েল ফেয়ার ট্রাস্ট</option></select><label>মাধ্যম</label><select id="pyM">'+ms.map(function(m){return'<option>'+m.l+'</option>'}).join('')+'<option>অন্যান্য</option></select><label>টাকার পরিমাণ (৳) *</label><input id="pyAmt" type="text" inputmode="decimal"><label>আপনি কে?</label><select id="pyWho"><option value="public">সাধারণ দাতা (পাবলিক)</option><option value="member">ওয়েল ফেয়ার ট্রাস্টের সদস্য</option></select><label>আপনার নাম *</label><input id="pyName"><label>মোবাইল নম্বর</label><input id="pyPh" type="tel"><label>TrxID / ব্যাংক রেফারেন্স নম্বর *</label><input id="pyTrx" autocapitalize="characters"><label>মন্তব্য (ঐচ্ছিক)</label><input id="pyNote"><button class="btn full" style="margin-top:14px;background:#d81b60" data-a="paySend">✅ তথ্য প্রেরণ করুন</button><div class="err" id="pyErr"></div></div>';
   return shell('pay','',h,'');
 }
-function payKeep(){UIS.pv={};['pyAmt','pyName','pyPh','pyTrx','pyNote'].forEach(function(k){var e=$('#'+k);if(e)UIS.pv[k]=e.value})}
+function payKeep(){UIS.pv={};['pyAmt','pyName','pyPh','pyTrx','pyNote','pyWho'].forEach(function(k){var e=$('#'+k);if(e)UIS.pv[k]=e.value})}
 function payRestore(){if(UIS.pv){Object.keys(UIS.pv).forEach(function(k){var e=$('#'+k);if(e)e.value=UIS.pv[k]});UIS.pv=null}}
 function paySend(){
   var amt=num($('#pyAmt').value),name=$('#pyName').value.trim(),trx=$('#pyTrx').value.trim(),er=$('#pyErr');
   if(amt<=0){er.textContent='টাকার পরিমাণ লিখুন';return}if(!name){er.textContent='আপনার নাম লিখুন';return}if(trx.length<4){er.textContent='TrxID দিন';return}
   if(!base){er.textContent='ইন্টারনেট সংযোগ নেই';return}
-  var o={id:uid(),fund:$('#pyFund').value,amt:amt,method:$('#pyM').value,name:name.slice(0,80),phone:$('#pyPh').value.trim().slice(0,20),trx:trx.slice(0,40),note:$('#pyNote').value.trim().slice(0,200),status:'pending',date:todayISO(),ts:Date.now()};
+  var o={id:uid(),fund:$('#pyFund').value,amt:amt,method:$('#pyM').value,name:name.slice(0,80),phone:$('#pyPh').value.trim().slice(0,20),trx:trx.slice(0,40),note:$('#pyNote').value.trim().slice(0,200),who:($('#pyWho')&&$('#pyWho').value)||'public',status:'pending',date:todayISO(),ts:Date.now()};
   var b=$('[data-a=paySend]');b.disabled=true;
   base.collection('payreq').doc(o.id).set(o).then(function(){
     UIS.paid=name;render();
@@ -940,13 +978,13 @@ function vPayreq(){
   var l=DB.payreq.slice().sort(function(a,b){return(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.ts-a.ts}),h='';
   if(!LOADED.payreq&&!l.length)h=skel();
   else if(!l.length)h='<div class="card empty">এখনও কেউ অর্থ প্রদানের তথ্য প্রেরণ করেননি</div>';
-  else h=l.map(function(r){var st=r.status,col=st==='pending'?'#e65100':st==='ok'?'#117a3a':'#c62828';return'<div class="card" style="border-left:7px solid '+col+'"><div style="display:flex;gap:8px;align-items:center"><div class="info"><b>'+esc(r.name)+' — '+money(r.amt)+'</b><small>'+esc(r.method)+' • TrxID: <b>'+esc(r.trx)+'</b></small><small>'+(r.fund==='welfare'?'ওয়েল ফেয়ার':'মূল তহবিল')+' • '+fdate(r.date)+(r.phone?' • '+bn(esc(r.phone)):'')+'</small>'+(r.note?'<small>'+esc(r.note)+'</small>':'')+'</div><span class="badge" style="background:'+col+';color:#fff">'+(st==='pending'?'যাচাইয়ের অপেক্ষায়':st==='ok'?'নিশ্চিত':'বাতিল')+'</span></div>'+(st==='pending'?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1;background:#117a3a" data-a="payOk" data-id="'+r.id+'">✅ টাকা পেয়েছি, তহবিলে যুক্ত করুন</button><button class="btn red" data-a="payNo" data-id="'+r.id+'">❌</button></div>':'')+'</div>'}).join('');
+  else h=l.map(function(r){var st=r.status,col=st==='pending'?'#e65100':st==='ok'?'#117a3a':'#c62828';return'<div class="card" style="border-left:7px solid '+col+'"><div style="display:flex;gap:8px;align-items:center"><div class="info"><b>'+esc(r.name)+' — '+money(r.amt)+'</b><small>'+esc(r.method)+' • TrxID: <b>'+esc(r.trx)+'</b></small><small>'+(r.fund==='welfare'?'ওয়েল ফেয়ার':'মূল তহবিল')+' • '+fdate(r.date)+(r.phone?' • '+bn(esc(r.phone)):'')+(r.fund==='welfare'?' • '+(r.who==='member'?'👥 সদস্য':'🤝 পাবলিক'):'')+'</small>'+(r.note?'<small>'+esc(r.note)+'</small>':'')+'</div><span class="badge" style="background:'+col+';color:#fff">'+(st==='pending'?'যাচাইয়ের অপেক্ষায়':st==='ok'?'নিশ্চিত':'বাতিল')+'</span></div>'+(st==='pending'?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn" style="flex:1;background:#117a3a" data-a="payOk" data-id="'+r.id+'">✅ টাকা পেয়েছি, তহবিলে যুক্ত করুন</button><button class="btn red" data-a="payNo" data-id="'+r.id+'">❌</button></div>':'')+'</div>'}).join('');
   return shell('payreq',pendN()?bn(pendN())+'টি যাচাইয়ের অপেক্ষায়':'',h,'');
 }
 function payOk(id){
   var r=DB.payreq.filter(function(x){return x.id===id})[0];if(!r)return;
   ask(r.name+' এর '+money(r.amt)+' কি আপনার মোবাইলে পেয়েছেন? তহবিলে জমা যুক্ত হবে।','হ্যাঁ, যুক্ত করুন',function(){
-    put('ledger',Object.assign({fund:r.fund,type:'in',amt:r.amt,date:todayISO(),name:r.name,cat:'দান/অনুদান',note:'অনলাইন ('+r.method+') TrxID: '+r.trx,pid:r.id},wmMatch(r.fund,r.name))).then(function(){return put('payreq',Object.assign({},r,{status:'ok'}))}).then(function(){toast('তহবিলে যুক্ত হয়েছে ✅')});
+    put('ledger',Object.assign({fund:r.fund,type:'in',amt:r.amt,date:todayISO(),name:r.name,cat:'দান/অনুদান',note:'অনলাইন ('+r.method+') TrxID: '+r.trx,pid:r.id},wmMatch(r.fund,r.name))).then(function(){return put('payreq',Object.assign({},r,{status:'ok'}))}).then(function(){toast('তহবিলে যুক্ত হয়েছে ✅');var mm=wmMatch(r.fund,r.name);if(mm.wmid)setTimeout(function(){wmAfterPay(mm.wmid,r.amt)},400);else if(r.fund==='welfare'&&r.who==='member')toast('সদস্য তালিকায় নাম মেলেনি — লেনদেনটি সম্পাদনা করে সদস্য বেছে নিন',true)});
   });
 }
 function payNo(id){var r=DB.payreq.filter(function(x){return x.id===id})[0];if(!r)return;ask('এই অনুরোধটি বাতিল করবেন?','হ্যাঁ, বাতিল',function(){put('payreq',Object.assign({},r,{status:'no'})).then(function(){toast('বাতিল করা হয়েছে')})})}
@@ -1073,6 +1111,7 @@ document.addEventListener('click',function(e){
     case'pwaClose':try{localStorage.setItem('hfes_pwa_x','1')}catch(e){}var pb=document.getElementById('pwaBar');if(pb)pb.remove();break;
     case'dk':PREF.dark=PREF.dark?0:1;applyPref();render();break;
     case'fz':PREF.zoom=Math.max(.85,Math.min(1.4,Math.round((PREF.zoom+(+v)*.1)*100)/100));applyPref();break;
+    case'wmRcp':wmRcp(id);break;case'wmSms':wmSms(id);break;case'wmBulk':wmBulk();break;
     case'wmPay':var wm2=DB.wmembers.filter(function(m){return m.id===id})[0];if(wm2){var wc=wmCalc(wm2);openForm('ledger',null,{fund:'welfare',type:'in',wmid:id,name:wm2.name,amt:(wc.mo>0?(wc.due>0?wc.due:wc.mo):'')})};break;
     case'person':closeModal();personTap(id);break;case'pcard':pcard(id);break;case'pcprint':pcardPrint(id);break;case'pcall':pcall(id);break;
     case'copy':copyTxt(v);break;
